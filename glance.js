@@ -1,9 +1,14 @@
-// Glance for Scriptable — Muse 情景数据，免梯子渲染
-// 数据: jsDelivr CDN (国内直连) 拉 state.json；本文件由 loader 自动更新
-// 版式对齐 Muse Glance 定版: 左对齐贴 20pt 边距、日期行图标在日期与温度之间、
-// 状况行图标在文字前、总行数 ≤4 (信息行只取最高优先级一条)、垂直居中
-const STATE_URL = "https://cdn.jsdelivr.net/gh/guitar0788/glance-sync@main/state.json";
-const CACHE_KEY = "glance-state-cache";
+// Glance for Scriptable — Muse 版美术完整迁移，免梯子渲染
+// 定版: 左对齐 padding 20/16、日期行 21pt Medium 图标在日期与温度之间、
+// 信息行 16-17pt、行距 9、限 4 行只显最高优先级、深色 #F8F9FA/#BDC1C6、透明底
+const GLANCE_VERSION = "2.0.0";
+const STATE_SOURCES = [
+  "https://fastly.jsdelivr.net/gh/guitar0788/glance-sync@main/state.json",
+  "https://cdn.jsdelivr.net/gh/guitar0788/glance-sync@main/state.json",
+  "https://gh-proxy.com/https://raw.githubusercontent.com/guitar0788/glance-sync/main/state.json",
+  "https://raw.githubusercontent.com/guitar0788/glance-sync/main/state.json"
+];
+const CACHE_KEY = "glance-state-cache-v2";
 
 const ICONS = {
   cloud: "cloud.fill", overcast: "cloud.fill", fog: "cloud.fog.fill",
@@ -17,39 +22,48 @@ const ICONS = {
   celebration: "party.popper.fill", festival: "party.popper.fill",
   timer: "timer", flashnote: "number.circle.fill",
   commute: "tram.fill", suggestion: "lightbulb.fill", briefing: "sparkles",
-  daily: "cloud.sun.fill", weather: "cloud.sun.fill"
+  daily: "cloud.sun.fill", weather: "cloud.sun.fill", health: "heart.fill",
+  todo: "checkmark.circle.fill", schedule: "calendar", trip: "airplane",
+  rest: "bed.double.fill", birthday: "birthday.cake.fill"
 };
+// 单一主色 (Google 能量视觉: 每情景一主色, AI 情景渐变近似)
 const COLORS = {
-  alert: "#FBBC04", briefing: "#8AB4F8", suggestion: "#81D4FA",
+  alert: "#FBBC04", briefing: "#8AB4F8", suggestion: "#4DD0E1",
   health: "#F48FB1", flashnote: "#81C995", timer: "#CE93D8",
   commute: "#4DD0E1", birthday: "#F48FB1", celebration: "#E040FB",
-  festival: "#E040FB", trip: "#8AB4F8", package: "#FDD663", todo: "#FFAB91"
+  festival: "#E040FB", trip: "#8AB4F8", package: "#FDD663",
+  todo: "#FFAB91", schedule: "#8AB4F8", water: "#4FC3F7", rest: "#B39DDB"
 };
-// 天气图标按状况文字映射 (优先于服务端 icon 字段的粗粒度值)
+
 function weatherSymbol(iconKey, conditionText) {
   const c = conditionText || "";
   if (c.indexOf("多云间晴") >= 0 || c.indexOf("晴间多云") >= 0) return "cloud.sun.fill";
-  if (c.indexOf("雾") >= 0) return "cloud.fog.fill";
+  if (c.indexOf("雾") >= 0 || c.indexOf("霾") >= 0) return "cloud.fog.fill";
   if (c.indexOf("雪") >= 0) return "cloud.snow.fill";
   if (c.indexOf("雨") >= 0) return "cloud.rain.fill";
+  if (c.indexOf("雷") >= 0) return "cloud.bolt.rain.fill";
   if (c === "晴") return "sun.max.fill";
   if (c.indexOf("多云") >= 0) return "cloud.sun.fill";
+  if (c.indexOf("阴") >= 0) return "cloud.fill";
   return ICONS[iconKey] || "cloud.sun.fill";
 }
 
 async function loadState() {
-  try {
-    const req = new Request(STATE_URL + "?t=" + Date.now());
-    req.timeoutInterval = 8;
-    const data = await req.loadJSON();
-    Keychain.set(CACHE_KEY, JSON.stringify(data));
-    return data;
-  } catch (e) {
-    if (Keychain.contains(CACHE_KEY)) {
-      try { return JSON.parse(Keychain.get(CACHE_KEY)); } catch (_) {}
-    }
-    return null;
+  for (const url of STATE_SOURCES) {
+    try {
+      const req = new Request(url + "?t=" + Date.now());
+      req.timeoutInterval = 6;
+      const data = await req.loadJSON();
+      if (data && data.scene) {
+        Keychain.set(CACHE_KEY, JSON.stringify(data));
+        return data;
+      }
+    } catch (e) {}
   }
+  if (Keychain.contains(CACHE_KEY)) {
+    try { return JSON.parse(Keychain.get(CACHE_KEY)); } catch (_) {}
+  }
+  return null;
 }
 
 function addIcon(row, symbolName, color, size, multicolor) {
@@ -60,51 +74,68 @@ function addIcon(row, symbolName, color, size, multicolor) {
     try { sym.applyMulticolor(); usedMulti = true; } catch (e) {}
   }
   const img = row.addImage(sym.image);
-  img.imageSize = new Size(size + 5, size + 5);
+  img.imageSize = new Size(size + 6, size + 6);
   if (!usedMulti) img.tintColor = new Color(color || "#E8EAED");
   img.resizable = false;
 }
 
-function addText(row, text, size, weight, opacity) {
+// AI 情景发光渐变近似: 图标后叠一层半透明渐变色圆点光晕 (Scriptable 无 blur, 用低透明大图标垫底)
+function addGlowIcon(row, symbolName, size) {
+  const stack = row.addStack();
+  stack.layoutHorizontally();
+  stack.centerAlignContent();
+  const halo = SFSymbol.named("circle.fill");
+  halo.applyFont(Font.systemFont(size + 14));
+  const haloImg = stack.addImage(halo.image);
+  haloImg.imageSize = new Size(size + 14, size + 14);
+  haloImg.tintColor = new Color("#7C4DFF", 0.35);
+  haloImg.resizable = false;
+  const sym = SFSymbol.named(symbolName);
+  sym.applyFont(Font.systemFont(size));
+  try { sym.applyMulticolor(); } catch (e) {}
+  const img = stack.addImage(sym.image);
+  img.imageSize = new Size(size + 6, size + 6);
+  img.resizable = false;
+}
+
+function addText(row, text, size, weight, color) {
   const t = row.addText(text);
   t.font = weight === "medium" ? Font.mediumSystemFont(size) : Font.systemFont(size);
-  t.textColor = new Color("#F8F9FA");
-  t.textOpacity = opacity == null ? 1 : opacity;
+  t.textColor = new Color(color || "#F8F9FA");
   t.lineLimit = 1;
-  t.minimumScaleFactor = 0.7;
+  t.minimumScaleFactor = 0.65;
   t.leftAlignText();
   return t;
 }
 
-// 左对齐行: 图标(可选) + 文字, 末尾弹性 spacer 把内容推到左边贴边距
-function addRow(widget, icon, color, text, size, weight, opacity, multicolor) {
+function addRow(widget, icon, color, text, size, weight, textColor, multicolor, glow) {
   const row = widget.addStack();
   row.layoutHorizontally();
   row.centerAlignContent();
   row.setPadding(0, 0, 0, 0);
   if (icon) {
-    addIcon(row, icon, color, size, multicolor);
+    if (glow) addGlowIcon(row, icon, size);
+    else addIcon(row, icon, color, size, multicolor);
     row.addSpacer(7);
   }
-  addText(row, text, size, weight, opacity);
-  row.addSpacer(); // 弹性占位, 内容左对齐
+  addText(row, text, size, weight, textColor);
+  row.addSpacer();
   return row;
 }
 
-// 日期行: 日期 [天气图标] 温度 —— 图标在日期与温度之间, 与 Muse 版一致
-function addDateRow(widget, dateText, symbolName, tempText, size, weight, opacity) {
+function addDateRow(widget, dateText, symbolName, tempText, size, weight, textColor) {
   const row = widget.addStack();
   row.layoutHorizontally();
   row.centerAlignContent();
   row.setPadding(0, 0, 0, 0);
-  addText(row, dateText, size, weight, opacity);
+  addText(row, dateText, size, weight, textColor);
   if (symbolName) {
     row.addSpacer(7);
     addIcon(row, symbolName, "#FDD663", size, true);
   }
   if (tempText) {
     row.addSpacer(7);
-    addText(row, tempText, size, weight, opacity);
+    addText(row, tempText, size, weight, textColor);
   }
   row.addSpacer();
   return row;
@@ -113,7 +144,6 @@ function addDateRow(widget, dateText, symbolName, tempText, size, weight, opacit
 async function build() {
   const state = await loadState();
   const w = new ListWidget();
-  // 透明背景 (Scriptable 1.8+ / iOS 27.2+); 不支持时回退透明黑
   try { w.backgroundStyle = "transparent"; } catch (e) { w.backgroundColor = new Color("#000000", 0); }
   w.setPadding(16, 20, 16, 20);
   w.refreshAfterDate = new Date(Date.now() + 5 * 60 * 1000);
@@ -122,52 +152,59 @@ async function build() {
   const week = ["周日","周一","周二","周三","周四","周五","周六"][now.getDay()];
   const dateText = (now.getMonth() + 1) + "月" + now.getDate() + "日" + week;
 
-  // 收集行渲染函数, 总行数封顶 4, 最后垂直居中排布
   const rows = [];
   if (!state) {
-    rows.push(() => addDateRow(w, dateText, "cloud.sun.fill", "", 21, "medium", 1));
-    rows.push(() => addRow(w, null, null, "等待同步", 16, "regular", 0.75));
+    rows.push(() => addDateRow(w, dateText, "cloud.sun.fill", "", 21, "medium", "#F8F9FA"));
+    rows.push(() => addRow(w, null, null, "等待同步", 16, "regular", "#BDC1C6"));
   } else {
     const scene = state.scene || {};
     const glance = state.glance || {};
     const isDaily = !scene.sceneId || scene.sceneId === "daily";
+    const isAI = scene.sceneId === "briefing" || scene.sceneId === "suggestion";
     const iconName = ICONS[scene.icon] || ICONS[scene.sceneId] || "cloud.fill";
     const iconColor = COLORS[scene.sceneId] || "#E8EAED";
     const wSym = weatherSymbol(glance.icon || scene.icon, glance.conditionText);
 
     if (scene.bigText) {
-      rows.push(() => addRow(w, iconName, iconColor, scene.bigText, 30, "medium", 1));
-      if (scene.title) rows.push(() => addRow(w, null, null, scene.title, 17, "regular", 0.9));
-      if (scene.subtitle) rows.push(() => addRow(w, null, null, scene.subtitle, 16, "regular", 0.75));
+      rows.push(() => addRow(w, iconName, iconColor, scene.bigText, 30, "medium", "#F8F9FA", false, isAI));
+      if (scene.title) rows.push(() => addRow(w, null, null, scene.title, 17, "regular", "#F8F9FA"));
+      if (scene.subtitle) rows.push(() => addRow(w, null, null, scene.subtitle, 16, "regular", "#BDC1C6"));
     } else if (isDaily) {
-      rows.push(() => addDateRow(w, glance.dateText || dateText, wSym, glance.tempText || "", 21, "medium", 1));
-      if (glance.tomorrowText) rows.push(() => addRow(w, null, null, glance.tomorrowText, 17, "regular", 0.9));
+      rows.push(() => addDateRow(w, glance.dateText || dateText, wSym, glance.tempText || "", 21, "medium", "#F8F9FA"));
+      if (glance.tomorrowText) rows.push(() => addRow(w, null, null, glance.tomorrowText, 17, "regular", "#F8F9FA"));
       const cond = [glance.conditionText, glance.cityText].filter(Boolean).join(" · ");
-      if (cond) rows.push(() => addRow(w, wSym, "#FDD663", cond, 16, "regular", 0.8, true));
+      if (cond) rows.push(() => addRow(w, wSym, "#FDD663", cond, 16, "regular", "#BDC1C6", true));
     } else {
-      rows.push(() => addRow(w, iconName, iconColor, scene.title || "", 20, "medium", 1));
-      rows.push(() => addDateRow(w, glance.dateText || dateText, wSym, glance.tempText || "", 16, "regular", 0.9));
-      if (scene.subtitle) rows.push(() => addRow(w, null, null, scene.subtitle, 16, "regular", 0.8));
-      else if (scene.detail) rows.push(() => addRow(w, null, null, scene.detail, 16, "regular", 0.75));
+      rows.push(() => addRow(w, iconName, iconColor, scene.title || "", 20, "medium", "#F8F9FA", false, isAI));
+      rows.push(() => addDateRow(w, glance.dateText || dateText, wSym, glance.tempText || "", 16, "regular", "#BDC1C6"));
+      if (scene.subtitle) rows.push(() => addRow(w, null, null, scene.subtitle, 16, "regular", "#BDC1C6"));
+      else if (scene.detail) rows.push(() => addRow(w, null, null, scene.detail, 16, "regular", "#BDC1C6"));
     }
 
-    // 信息行只取最高优先级一条 (secondary), 不再叠 secondaryAlt
     const r = state.secondary;
     if (r && rows.length < 4) {
       const label = r.title + (r.detail ? " · " + r.detail : "");
       const rIcon = ICONS[r.icon] || ICONS[r.kind] || "info.circle.fill";
       const rColor = COLORS[r.kind] || COLORS[r.icon] || "#BDC1C6";
-      rows.push(() => addRow(w, rIcon, rColor, label, 16, "regular", 0.9));
+      rows.push(() => addRow(w, rIcon, rColor, label, 16, "regular", "#F8F9FA"));
     }
   }
 
   const finalRows = rows.slice(0, 4);
-  w.addSpacer(); // 顶部弹性, 内容垂直居中
+  w.addSpacer();
   finalRows.forEach((render, i) => {
     if (i > 0) w.addSpacer(9);
     render();
   });
-  w.addSpacer(); // 底部弹性
+  w.addSpacer();
+  if (!config.runsInWidget) {
+    const vRow = w.addStack();
+    vRow.layoutHorizontally();
+    const vt = vRow.addText("Glance v" + GLANCE_VERSION);
+    vt.font = Font.systemFont(10);
+    vt.textColor = new Color("#9AA0A6");
+    vRow.addSpacer();
+  }
   return w;
 }
 

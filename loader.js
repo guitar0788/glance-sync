@@ -1,15 +1,26 @@
-// Glance 加载器 — 只粘贴这一个脚本到 Scriptable，之后自动更新
-// 每次运行从 jsDelivr 拉最新 glance.js 并执行；拉取失败用本地缓存
-const SCRIPT_URL = "https://cdn.jsdelivr.net/gh/guitar0788/glance-sync@main/glance.js";
-const CACHE = "glance-script-cache";
+// Glance 加载器 v2 — 只粘贴这一次，之后自动更新，永不再粘贴
+const SOURCES = [
+  "https://fastly.jsdelivr.net/gh/guitar0788/glance-sync@main/glance.js",
+  "https://cdn.jsdelivr.net/gh/guitar0788/glance-sync@main/glance.js",
+  "https://gh-proxy.com/https://raw.githubusercontent.com/guitar0788/glance-sync/main/glance.js",
+  "https://raw.githubusercontent.com/guitar0788/glance-sync/main/glance.js"
+];
+const CACHE = "glance-script-cache-v2";
 let code = null;
-try {
-  const req = new Request(SCRIPT_URL + "?t=" + Date.now());
-  req.timeoutInterval = 8;
-  code = await req.loadString();
-  if (code && code.length > 100) Keychain.set(CACHE, code);
-  else code = null;
-} catch (e) { code = null; }
+for (const url of SOURCES) {
+  try {
+    const req = new Request(url + "?t=" + Date.now());
+    req.timeoutInterval = 6;
+    const text = await req.loadString();
+    if (text && text.length > 1000 && text.indexOf("GLANCE_VERSION") >= 0) {
+      code = text;
+      Keychain.set(CACHE, code);
+      const m = code.match(/GLANCE_VERSION\s*=\s*"([^"]+)"/);
+      if (m) Keychain.set("glance-version", m[1]);
+      break;
+    }
+  } catch (e) {}
+}
 if (!code && Keychain.contains(CACHE)) code = Keychain.get(CACHE);
 if (code) {
   await eval("(async () => {\n" + code + "\n})()");
