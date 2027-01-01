@@ -1,15 +1,15 @@
 {
   "display": {
     "aqi": "",
-    "baseline": "无（基线只显示日期与天气）",
-    "bedtime": "01:30 进入睡前模式",
+    "baseline": "睡前模式：明日天气 + 起床时间（02:30 睡）",
+    "bedtime": "睡前模式 01:30–02:30 · 12:30 起床",
     "bigText": "",
     "commuteRow": "",
     "depart": "",
     "festival": "",
     "health": "",
     "icon": "cloud",
-    "iconText": "-19°C",
+    "iconText": "-20°C",
     "label": "日常速览",
     "row2": "明天 -23° / -11° 阴",
     "row3": "雾 · 长春",
@@ -23,15 +23,15 @@
     "conditionText": "雾",
     "dateText": "1月2日周六",
     "icon": "cloud",
-    "tempText": "-19°C",
+    "tempText": "-20°C",
     "tomorrowText": "明天 -23° / -11° 阴"
   },
   "scene": {
     "bigText": "",
-    "detail": "",
+    "detail": "明日 -23°~-11° 阴 · 12:30 起床",
     "icon": "cloud",
     "sceneId": "daily",
-    "subtitle": "-19° 雾 · 长春",
+    "subtitle": "-20° 雾 · 长春",
     "title": "1月2日 星期六",
     "tone": "neutral"
   },
@@ -44,5 +44,5 @@
     "tone": "blue"
   },
   "secondaryAlt": null,
-  "updatedAt": "2027-01-01T16:49:24.573Z"
+  "updatedAt": "2027-01-01T17:49:42.461Z"
 }
