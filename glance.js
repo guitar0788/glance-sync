@@ -3,9 +3,9 @@
 // 信息行 16-17pt、行距 9、限 4 行只显最高优先级、深色 #F8F9FA/#BDC1C6、透明底
 const GLANCE_VERSION = "2.0.0";
 const STATE_SOURCES = [
+  "https://gh-proxy.com/https://raw.githubusercontent.com/guitar0788/glance-sync/main/state.json",
   "https://fastly.jsdelivr.net/gh/guitar0788/glance-sync@main/state.json",
   "https://cdn.jsdelivr.net/gh/guitar0788/glance-sync@main/state.json",
-  "https://gh-proxy.com/https://raw.githubusercontent.com/guitar0788/glance-sync/main/state.json",
   "https://raw.githubusercontent.com/guitar0788/glance-sync/main/state.json"
 ];
 const CACHE_KEY = "glance-state-cache-v2";

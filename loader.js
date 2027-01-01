@@ -1,8 +1,8 @@
 // Glance 加载器 v2 — 只粘贴这一次，之后自动更新，永不再粘贴
 const SOURCES = [
+  "https://gh-proxy.com/https://raw.githubusercontent.com/guitar0788/glance-sync/main/glance.js",
   "https://fastly.jsdelivr.net/gh/guitar0788/glance-sync@main/glance.js",
   "https://cdn.jsdelivr.net/gh/guitar0788/glance-sync@main/glance.js",
-  "https://gh-proxy.com/https://raw.githubusercontent.com/guitar0788/glance-sync/main/glance.js",
   "https://raw.githubusercontent.com/guitar0788/glance-sync/main/glance.js"
 ];
 const CACHE = "glance-script-cache-v2";
